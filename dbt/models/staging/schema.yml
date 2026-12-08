@@ -1,0 +1,90 @@
+version: 2
+
+models:
+  - name: stg_ukg_employees
+    description: "Cleaned UKG HR roster master records joined with store concept metadata."
+    columns:
+      - name: ukg_employee_id
+        data_tests:
+          - unique
+          - not_null
+      - name: payroll_id
+        data_tests:
+          - unique
+          - not_null
+      - name: home_store_code
+        data_tests:
+          - not_null
+      - name: employment_status
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["ACTIVE", "TERMINATED", "LEAVE"]
+
+  - name: stg_ukg_register
+    description: "Cleaned UKG payroll register earning lines."
+    columns:
+      - name: line_key
+        data_tests:
+          - unique
+          - not_null
+      - name: ukg_employee_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_ukg_employees')
+                field: ukg_employee_id
+      - name: earning_code
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["REG", "OT"]
+      - name: paid_hours
+        data_tests:
+          - not_null
+      - name: paid_amount
+        data_tests:
+          - not_null
+
+  - name: stg_toast_punches
+    description: "Cleaned Toast POS timeclock punches enriched with job-code crosswalk status."
+    columns:
+      - name: toast_punch_id
+        data_tests:
+          - unique
+          - not_null
+      - name: toast_employee_guid
+        data_tests:
+          - not_null
+      - name: work_store_code
+        data_tests:
+          - not_null
+      - name: business_date
+        data_tests:
+          - not_null
+      - name: toast_labor_cost
+        data_tests:
+          - not_null
+
+  - name: stg_toast_sales
+    description: "Cleaned daily Toast POS net sales by store and daypart."
+    columns:
+      - name: sales_key
+        data_tests:
+          - unique
+          - not_null
+      - name: store_code
+        data_tests:
+          - not_null
+      - name: daypart
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["LUNCH", "DINNER", "LATE_NIGHT"]
+      - name: net_sales
+        data_tests:
+          - not_null

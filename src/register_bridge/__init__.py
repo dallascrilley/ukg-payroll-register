@@ -1,5 +1,9 @@
-"""Load a synthetic UKG-style payroll register into a local SQLite table."""
+"""Synthetic UKG <-> Toast POS HR and labor reconciliation bridge.
 
-from register_bridge.bridge import load_register
+Keeps top-level imports dependency-free so legacy stdlib callers of `load_register`
+work without requiring optional database or web dependencies.
+"""
 
-__all__ = ["load_register"]
+from register_bridge.bridge import RegisterError, load_register
+
+__all__ = ["RegisterError", "load_register"]

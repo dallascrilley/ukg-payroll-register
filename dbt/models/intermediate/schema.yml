@@ -1,0 +1,46 @@
+version: 2
+
+models:
+  - name: int_employee_crosswalk
+    description: "Resolved Toast-to-UKG employee crosswalk enriched with UKG employment attributes."
+    columns:
+      - name: toast_employee_guid
+        data_tests:
+          - unique
+          - not_null
+      - name: confidence_tier
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["OVERRIDE", "HIGH", "MEDIUM", "LOW", "UNMAPPED"]
+      - name: crosswalk_status
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["AUTO_MATCHED", "RESOLVED", "NEEDS_REVIEW"]
+
+  - name: int_borrowed_labor_allocations
+    description: "Balanced inter-store DEBIT/CREDIT borrowed-labor journal allocations."
+    columns:
+      - name: allocation_id
+        data_tests:
+          - unique
+          - not_null
+      - name: entry_side
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["DEBIT", "CREDIT"]
+      - name: ukg_employee_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_ukg_employees')
+                field: ukg_employee_id
+      - name: signed_amount
+        data_tests:
+          - not_null

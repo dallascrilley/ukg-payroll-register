@@ -1,0 +1,8 @@
+ukg_toast_bridge:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: "{{ env_var('UKG_DUCKDB_PATH', '/tmp/ukg_demo.duckdb') }}"
+      schema: analytics
+      threads: 4
