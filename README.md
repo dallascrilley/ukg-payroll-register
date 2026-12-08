@@ -1,3 +1,5 @@
+# UKG ↔ Toast HR and Labor Reconciliation Bridge
+
 This is a personal project built on 100% synthetic hospitality data to model a UKG-to-Toast POS HR and labor reconciliation bridge, with no UKG, Toast, or client affiliation and no live employer or customer data.
 
 Everything runs locally at $0 infrastructure cost using SQLite (default, PostgreSQL-compatible via SQLAlchemy), DuckDB (`dbt-duckdb`), FastAPI, and a Next.js TypeScript operator workbench. The restaurant concepts (**Oak & Ember**, **Copper Vine**, and **Central Food Hall**), stores, employees, punches, sales, and payroll registers are entirely fictional and deterministically generated.
