@@ -1,0 +1,58 @@
+version: 2
+
+models:
+  - name: mart_store_labor_daily
+    description: "Daily store labor, borrowed-labor reallocations, UKG period payroll totals, and Toast net sales."
+    columns:
+      - name: store_day_key
+        data_tests:
+          - unique
+          - not_null
+      - name: store_code
+        data_tests:
+          - not_null
+      - name: concept_name
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["Oak & Ember", "Copper Vine", "Central Food Hall"]
+      - name: net_sales
+        data_tests:
+          - not_null
+      - name: daily_labor_pct
+        data_tests:
+          - not_null
+
+  - name: mart_payroll_reconciliation_exceptions
+    description: "Actionable payroll and timeclock reconciliation exceptions enriched for operations and finance."
+    columns:
+      - name: exception_id
+        data_tests:
+          - unique
+          - not_null
+      - name: severity
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["CRITICAL", "HIGH", "MEDIUM", "LOW"]
+      - name: status
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["OPEN", "ACKNOWLEDGED", "RESOLVED"]
+      - name: category
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - "POST_TERMINATION_PUNCH"
+                  - "PAY_RATE_DRIFT"
+                  - "UNMAPPED_EMPLOYEE"
+                  - "UNMAPPED_JOB_CODE"
+                  - "HOURS_VARIANCE"
+                  - "OVERTIME_ANOMALY"
+                  - "LABOR_PCT_BREACH"

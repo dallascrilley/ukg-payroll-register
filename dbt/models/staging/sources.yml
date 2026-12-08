@@ -1,0 +1,25 @@
+version: 2
+
+sources:
+  - name: raw_bridge
+    schema: raw
+    description: "Raw multi-source hospitality tables synced from the UKG <-> Toast SQLite operational bridge."
+    tables:
+      - name: stores
+        description: "Multi-brand hospitality store master directory."
+      - name: ukg_employees
+        description: "Latest UKG HR roster state per employee."
+      - name: ukg_payroll_lines
+        description: "Idempotent UKG payroll register earning lines."
+      - name: toast_punches
+        description: "Toast POS store timeclock punches."
+      - name: toast_daily_sales
+        description: "Daily Toast POS net sales by store and daypart."
+      - name: employee_crosswalk
+        description: "Resolved Toast employee GUID to UKG employee ID crosswalk."
+      - name: job_code_crosswalk
+        description: "Toast job code to UKG job code crosswalk."
+      - name: borrowed_labor_allocations
+        description: "Balanced DEBIT/CREDIT inter-store borrowed-labor journal allocations."
+      - name: reconciliation_exceptions
+        description: "Detected reconciliation exceptions and triage states."
