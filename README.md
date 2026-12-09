@@ -22,7 +22,7 @@ Everything runs locally on SQLite, DuckDB, FastAPI, and a Next.js workbench.
 
 ## Run it
 
-Requires Python 3.12+, [uv](https://docs.astral.sh/uv/), and Node 22.
+Requires Python 3.12+, [uv](https://docs.astral.sh/uv/), and Node 22.12 or later.
 
 ```bash
 uv sync
@@ -56,7 +56,7 @@ uv run dbt build --project-dir dbt --profiles-dir dbt   # 66 models and tests
 npm --prefix web run build && npm --prefix web test     # type check, build, 12 tests
 ```
 
-CI runs all three on every push and pull request.
+CI runs all three on pull requests and on pushes to `master`.
 
 ## Layout
 
