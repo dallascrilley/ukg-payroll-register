@@ -1,85 +1,79 @@
-# UKG ↔ Toast HR and Labor Reconciliation Bridge
+# UKG to Toast labor reconciliation
 
-This is a personal project built on 100% synthetic hospitality data to model a UKG-to-Toast POS HR and labor reconciliation bridge, with no UKG, Toast, or client affiliation and no live employer or customer data.
+[![CI](https://github.com/dallascrilley/ukg-payroll-register/actions/workflows/ci.yml/badge.svg)](https://github.com/dallascrilley/ukg-payroll-register/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-Everything runs locally at $0 infrastructure cost using SQLite (default, PostgreSQL-compatible via SQLAlchemy), DuckDB (`dbt-duckdb`), FastAPI, and a Next.js TypeScript operator workbench. The restaurant concepts (**Oak & Ember**, **Copper Vine**, and **Central Food Hall**), stores, employees, punches, sales, and payroll registers are entirely fictional and deterministically generated.
+Reconciles UKG-format payroll registers against Toast-format time punches for a fictional restaurant group, and shows an operator where the two systems disagree.
 
-## Architecture
+This is a personal project. All data is synthetic and generated from a fixed seed. It has no affiliation with UKG or Toast and contains no employer or customer data. The restaurant concepts (Oak & Ember, Copper Vine, Central Food Hall), stores, employees, punches, sales, and payroll registers are fictional.
 
-1. **Deterministic Synthetic Hospitality Generator (`scripts/generate_fixtures.py`, `src/register_bridge/generator.py`)**
-   - Generates reproducible data across **120 employees**, **8 stores**, **3 fictional concepts**, and **4 biweekly pay periods** (`4,300+` Toast punches, `1,344` daily Toast net sales rows by daypart, UKG HR roster snapshots, and UKG payroll registers).
-   - Seeds realistic multi-store anomalies: borrowed-store shifts across sister concepts, employee rehires with new Toast GUIDs, post-termination punches, pay-rate drift (`>$0.01`), unmapped Toast job codes, fallback/unmapped Toast employee GUIDs, UKG-vs-Toast hours and overtime variances, slow-day labor % breaches, and an intentional duplicate payroll register export.
+Everything runs locally on SQLite, DuckDB, FastAPI, and a Next.js workbench.
 
-2. **Multi-Source Ingestion & Idempotent Bridge Engine (`src/register_bridge/`)**
-   - Keeps backwards compatibility with `register_bridge.load_register` and `fixtures/synthetic-ukg-register.csv`.
-   - Tracks SHA-256 file content hashes in `ingestion_batches` with per-row `created`, `updated`, `unchanged`, and `quarantined` counts (`quarantined_records` table) and `DUPLICATE_SKIPPED` protection on repeated exports.
-   - **Crosswalk Resolver (`reconcile.py`):** Deterministically resolves `toast_employee_guid -> ukg_employee_id` (`OVERRIDE` -> `HIGH` via Payroll ID -> `MEDIUM` via Email -> `LOW` via Name + Store -> `UNMAPPED`) and maps Toast job codes to UKG job codes with manual override persistence (`crosswalk_overrides`) and an immutable `audit_trail`.
-   - **Borrowed-Store Zero-Sum Labor Allocator:** Emits balanced `DEBIT` (working store) and `CREDIT` (home store) journal legs that net strictly to `$0.00` per pay period and across the enterprise.
-   - **Reconciliation Exception Engine:** Flags `POST_TERMINATION_PUNCH`, `PAY_RATE_DRIFT`, `UNMAPPED_EMPLOYEE`, `UNMAPPED_JOB_CODE`, `HOURS_VARIANCE`, `OVERTIME_ANOMALY`, and `LABOR_PCT_BREACH` while preserving operator triage notes across reruns.
+## What it does
 
-3. **dbt Analytics & Data-Quality Layer (`dbt/` using `dbt-duckdb`)**
-   - Staging views: `stg_ukg_employees`, `stg_ukg_register`, `stg_toast_punches`, `stg_toast_sales`.
-   - Intermediate views: `int_employee_crosswalk`, `int_borrowed_labor_allocations`.
-   - Mart tables: `mart_store_labor_daily`, `mart_payroll_reconciliation_exceptions`.
-   - Generic schema tests (`unique`, `not_null`, `relationships`, `accepted_values`) plus singular SQL reconciliation tests (`assert_borrowed_labor_zero_sum`, `assert_no_lost_paid_lines`, `assert_no_negative_store_metrics`).
+1. **Generates the data.** 120 employees across 8 stores and 3 concepts over 4 biweekly pay periods. With the default seed that is 4,349 Toast punches, 1,344 daily sales rows, and 894 payroll lines.
+2. **Plants the problems a real reconciliation has to find.** Shifts worked at a sister store, rehires with a new Toast GUID, punches after termination, pay-rate drift, unmapped job codes and employees, hours and overtime variances, labor-percentage breaches on slow days, and a duplicate payroll export.
+3. **Ingests idempotently.** Each file is tracked by SHA-256 hash in `ingestion_batches`, with created, updated, unchanged, and quarantined counts per batch. A repeated export is skipped.
+4. **Resolves the employee crosswalk.** Toast employee GUIDs map to UKG employee IDs by manual override, then payroll ID, then email, then name and store. Anything left is flagged unmapped. Overrides persist and every change is written to an audit trail.
+5. **Allocates borrowed labor.** A shift worked away from the home store produces a debit at the working store and a credit at the home store. The legs net to $0.00 per pay period and across the group.
+6. **Flags exceptions** in seven categories: `POST_TERMINATION_PUNCH`, `PAY_RATE_DRIFT`, `UNMAPPED_EMPLOYEE`, `UNMAPPED_JOB_CODE`, `HOURS_VARIANCE`, `OVERTIME_ANOMALY`, and `LABOR_PCT_BREACH`. Operator triage notes survive a rerun.
+7. **Models the result in dbt** (`dbt-duckdb`): four staging views, two intermediate views, and two marts (`mart_store_labor_daily`, `mart_payroll_reconciliation_exceptions`), with schema tests and three reconciliation tests, including one asserting that borrowed labor sums to zero.
+8. **Serves an operator workbench.** A FastAPI API and a Next.js (TypeScript) screen for store labor percentage, UKG-versus-Toast variance, exception triage, crosswalk overrides, journal lines, batch history, and CSV exports.
 
-4. **FastAPI Operator API & Next.js Workbench (`src/register_bridge/api.py`, `api/main.py`, `web/`)**
-   - FastAPI endpoints for overview KPIs, store labor % vs. Toast net sales, UKG-vs-Toast variance, exception filtering/triage (`PATCH /api/exceptions/{id}`), live crosswalk overrides (`POST /api/crosswalk/overrides`), borrowed-labor journal lines, batch history, audit trail, and CSV exports (`/api/exports/gl-adjustments.csv`, `/api/exports/payroll-exceptions.csv`).
-   - Next.js (TypeScript) operator UI for reviewing store labor performance, triaging exceptions, resolving unmapped Toast employees/job codes, and inspecting balanced GL adjustments.
+## Run it
 
-## Quickstart & Verification
-
-### 1. Install dependencies
+Requires Python 3.12+, [uv](https://docs.astral.sh/uv/), and Node 22.12 or later.
 
 ```bash
 uv sync
 npm --prefix web install
 ```
 
-### 2. Run the full automated test suite
-
-```bash
-uv run pytest -v
-```
-
-Legacy `unittest` compatibility check also remains supported:
-
-```bash
-PYTHONPATH=src python3 -m unittest discover -s tests -v
-```
-
-### 3. Run the deterministic end-to-end demo (with idempotency check)
+Run the end-to-end demo. It generates the fixtures, loads all four pay periods plus the duplicate export, reconciles, then loads every file a second time to confirm no rows are duplicated:
 
 ```bash
 uv run ukg-bridge demo --db /tmp/ukg_demo.sqlite --verify-idempotent
 ```
 
-This generates synthetic fixtures, ingests all 4 pay periods plus the duplicate export, resolves crosswalks, computes zero-sum borrowed-labor allocations, detects all anomaly categories, re-ingests every file to prove zero duplicate rows, and syncs raw tables to `/tmp/ukg_demo.duckdb`.
-
-### 4. Build and test the dbt-duckdb models
+Build and test the dbt models against the DuckDB file the demo wrote:
 
 ```bash
 uv run dbt build --project-dir dbt --profiles-dir dbt
 ```
 
-### 5. Build and test the Next.js operator workbench
-
-```bash
-npm --prefix web run build && npm --prefix web test
-```
-
-### 6. Run the interactive operator workbench locally
-
-Start the FastAPI backend in one terminal:
+Start the workbench in two terminals, then open `http://127.0.0.1:3000`:
 
 ```bash
 uv run ukg-bridge serve --db /tmp/ukg_demo.sqlite --port 8000
-```
-
-Start the Next.js frontend in a second terminal:
-
-```bash
 npm --prefix web run dev
 ```
 
-Then open `http://127.0.0.1:3000`.
+## Tests
+
+```bash
+uv run pytest -q                                   # 27 tests
+uv run dbt build --project-dir dbt --profiles-dir dbt   # 66 models and tests
+npm --prefix web run build && npm --prefix web test     # type check, build, 12 tests
+```
+
+CI runs all three on pull requests and on pushes to `master`.
+
+## Layout
+
+| Path | Contents |
+| --- | --- |
+| `src/register_bridge/` | Generator, ingestion, crosswalk and reconciliation engine, API, CLI |
+| `dbt/` | Staging, intermediate, and mart models with tests |
+| `web/` | Next.js operator workbench |
+| `tests/` | pytest suite for the engine, API, and dbt build |
+| `fixtures/` | A small checked-in sample register; generated fixtures are not committed |
+
+## Limits
+
+- It has not been run against a live UKG or Toast tenant or against real export files.
+- It runs on local SQLite and DuckDB only. Nothing is deployed.
+- It was built in December 2026 as a working study of one reconciliation problem.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
